@@ -1,0 +1,13 @@
+pydantic>=2.0
+python-dotenv
+PyMuPDF
+python-docx
+groq
+pytest
+sentence-transformers
+numpy
+chromadb
+fastapi
+uvicorn
+httpx
+python-multipart

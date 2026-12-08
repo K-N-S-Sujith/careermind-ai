@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CareerMind AI</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; background: #f4f6f9; color: #1f2937; }
+    header { background: #1e293b; color: #fff; padding: 18px 28px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+    header h1 { margin: 0; font-size: 20px; }
+    .candidate-bar { display: flex; align-items: center; gap: 8px; }
+    .candidate-bar input { padding: 6px 10px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff; width: 140px; }
+    main { max-width: 980px; margin: 24px auto; padding: 0 16px; display: grid; gap: 20px; }
+    .card { background: #fff; border-radius: 10px; padding: 20px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+    .card h2 { margin-top: 0; font-size: 18px; color: #0f172a; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    input[type="text"], input[type="file"] { padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; }
+    input[type="text"] { flex: 1; min-width: 220px; }
+    button { background: #2563eb; color: #fff; border: none; padding: 9px 16px; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 500; }
+    button:hover { background: #1d4ed8; }
+    button.secondary { background: #e2e8f0; color: #1e293b; font-size: 12px; padding: 6px 10px; }
+    button.secondary:hover { background: #cbd5e1; }
+    .result-box { margin-top: 14px; padding: 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 14px; white-space: pre-wrap; }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #dbeafe; color: #1e40af; }
+    .job-item { border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; margin-top: 10px; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .muted { color: #64748b; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>CareerMind AI</h1>
+      <div class="muted" style="color:#cbd5e1;">Resume Analysis, Evidence-Grounded RAG &amp; Job Matching</div>
+    </div>
+    <div class="candidate-bar">
+      <label for="candidateId">Candidate ID:</label>
+      <input id="candidateId" type="text" value="sujith" />
+      <a href="/docs" style="color:#93c5fd; font-size:13px; margin-left:8px;">API Docs</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- 1. Upload Resume -->
+    <section class="card">
+      <h2>1. Upload &amp; Index Resume (PDF / DOCX)</h2>
+      <div class="row">
+        <input id="resumeFile" type="file" accept=".pdf,.docx" />
+        <button onclick="uploadResume()">Upload &amp; Index</button>
+      </div>
+      <div id="uploadResult" class="result-box" style="display:none;"></div>
+    </section>
+
+    <!-- 2. Ask RAG -->
+    <section class="card">
+      <h2>2. Ask CareerMind AI (RAG)</h2>
+      <div class="row" style="margin-bottom:10px;">
+        <button class="secondary" onclick="setQuery('What backend or API projects has the candidate built?')">Sample: Backend Projects</button>
+        <button class="secondary" onclick="setQuery('What job opportunities are currently available?')">Sample: Available Jobs</button>
+      </div>
+      <div class="row">
+        <input id="ragQuery" type="text" placeholder="Ask about candidate skills, projects, or available jobs..." />
+        <button onclick="askQuestion()">Ask</button>
+      </div>
+      <div id="ragResult" class="result-box" style="display:none;"></div>
+    </section>
+
+    <!-- 3. Job Discovery & Matching -->
+    <section class="card">
+      <h2>3. Job Discovery &amp; Multi-Agent Matching</h2>
+      <div class="row" style="margin-bottom:10px;">
+        <input id="jobSearch" type="text" placeholder="Filter jobs (e.g. Backend, AI, Python)..." />
+        <button onclick="loadJobs()">Search Jobs</button>
+      </div>
+      <div class="row">
+        <input id="candidateSkills" type="text" value="Python, Java, Spring Boot, FastAPI, PostgreSQL, Git" placeholder="Candidate skills (comma-separated)" />
+      </div>
+      <div id="jobsList"></div>
+      <div id="matchResult" class="result-box" style="display:none;"></div>
+    </section>
+  </main>
+
+  <script>
+    function getCandidateId() {
+      return document.getElementById("candidateId").value.trim() || "sujith";
+    }
+
+    function setQuery(text) {
+      document.getElementById("ragQuery").value = text;
+    }
+
+    async function uploadResume() {
+      const fileInput = document.getElementById("resumeFile");
+      const box = document.getElementById("uploadResult");
+      if (!fileInput.files.length) {
+        alert("Please select a PDF or DOCX resume first.");
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append("candidate_id", getCandidateId());
+      formData.append("file", fileInput.files[0]);
+
+      box.style.display = "block";
+      box.textContent = "Uploading and indexing resume...";
+
+      try {
+        const res = await fetch("/upload-resume", { method: "POST", body: formData });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Upload failed");
+
+        box.innerHTML =
+          `<strong>Uploaded:</strong> ${data.filename}\n` +
+          `<strong>Candidate ID:</strong> ${data.candidate_id}\n` +
+          `<strong>Projects Indexed:</strong> ${data.projects_indexed} | <strong>Skills Indexed:</strong> ${data.skills_indexed}\n` +
+          `<strong>Sections Found:</strong> ${(data.sections_found || []).join(", ")}`;
+      } catch (err) {
+        box.textContent = "Error: " + err.message;
+      }
+    }
+
+    async function askQuestion() {
+      const query = document.getElementById("ragQuery").value.trim();
+      const box = document.getElementById("ragResult");
+      if (!query) {
+        alert("Please enter a question.");
+        return;
+      }
+
+      box.style.display = "block";
+      box.textContent = "Thinking...";
+
+      try {
+        const res = await fetch("/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ candidate_id: getCandidateId(), query })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Request failed");
+
+        const resp = data.response || {};
+        const evidenceHtml = (resp.evidence || [])
+          .map(e => `- ${e.project_name}: ${e.support}`)
+          .join("\n") || "None";
+
+        box.innerHTML =
+          `<strong>Answer:</strong>\n${resp.answer || ""}\n\n` +
+          `<strong>Confidence:</strong> <span class="badge">${resp.confidence || "low"}</span>\n\n` +
+          `<strong>Evidence:</strong>\n${evidenceHtml}\n\n` +
+          `<strong>Retrieved Projects:</strong> ${(data.retrieved_projects || []).join(", ") || "None"}\n` +
+          `<strong>Retrieved Jobs:</strong> ${(data.retrieved_jobs || []).join(", ") || "None"}`;
+      } catch (err) {
+        box.textContent = "Error: " + err.message;
+      }
+    }
+
+    async function loadJobs() {
+      const query = document.getElementById("jobSearch").value.trim();
+      const list = document.getElementById("jobsList");
+      list.innerHTML = "<p class='muted'>Loading jobs...</p>";
+
+      try {
+        const res = await fetch(`/jobs?query=${encodeURIComponent(query)}`);
+        const data = await res.json();
+        const jobs = data.jobs || [];
+
+        if (!jobs.length) {
+          list.innerHTML = "<p class='muted'>No matching jobs found.</p>";
+          return;
+        }
+
+        list.innerHTML = jobs.map(job => `
+          <div class="job-item">
+            <div>
+              <strong>${job.title}</strong> — ${job.company} <span class="muted">(${job.location})</span>
+              <div class="muted" style="margin-top:4px;">${job.raw_description}</div>
+            </div>
+            <button onclick="matchJob('${job.job_id}')">Match</button>
+          </div>
+        `).join("");
+      } catch (err) {
+        list.innerHTML = `<p class='muted'>Error: ${err.message}</p>`;
+      }
+    }
+
+    async function matchJob(jobId) {
+      const skills = document.getElementById("candidateSkills").value
+        .split(",")
+        .map(s => s.trim())
+        .filter(Boolean);
+      const box = document.getElementById("matchResult");
+      box.style.display = "block";
+      box.textContent = "Running multi-agent matching...";
+
+      try {
+        const res = await fetch("/match", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            candidate_id: getCandidateId(),
+            skills,
+            projects: [],
+            job_id: jobId
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Match failed");
+
+        const m = data.match_result || {};
+        const advice = (data.career_advice || {}).recommendations || [];
+
+        box.innerHTML =
+          `<strong>Job:</strong> ${data.job_analysis.title} at ${data.job_analysis.company}\n` +
+          `<strong>Match Score:</strong> <span class="badge">${m.match_score}% (${m.recommendation})</span>\n` +
+          `<strong>Matched Skills:</strong> ${(m.matched_skills || []).join(", ") || "None"}\n` +
+          `<strong>Missing Required Skills:</strong> ${(m.missing_required_skills || []).join(", ") || "None"}\n\n` +
+          `<strong>Career Advice:</strong>\n` + advice.map(a => `- ${a}`).join("\n");
+      } catch (err) {
+        box.textContent = "Error: " + err.message;
+      }
+    }
+
+    loadJobs();
+  </script>
+</body>
+</html>
